@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Catch &amp; Sort: My House, Food &amp; Drink!</title>
+  <style>
+    :root {
+      --bg-grad: linear-gradient(145deg, #1d4ed8 0%, #0ea5e9 45%, #10b981 100%);
+      --house: #2563eb;
+      --house-soft: #dbeafe;
+      --house-dark: #1e40af;
+      --food: #16a34a;
+      --food-soft: #dcfce7;
+      --food-dark: #166534;
+      --drink: #9333ea;
+      --drink-soft: #f3e8ff;
+      --drink-dark: #6b21a8;
+      --accent: #f97316;
+      --yellow: #facc15;
+      --danger: #ef4444;
+      --text: #0f172a;
+      --muted: #475569;
+      --radius: clamp(12px, 2vh, 22px);
+      --shadow: 0 10px 28px rgba(2, 6, 23, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg-grad);
+    }
+
+    /* ===== LAYER BACKGROUND KAMERA & OVERLAY ===== */
+    #camBg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    #camBg.active {
+      opacity: 1;
+    }
+
+    #camTint {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(30, 58, 138, 0.32) 55%, rgba(15, 23, 42, 0.56) 100%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    #camTint.active {
+      opacity: 1;
+    }
+
+    #motionOverlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 80;
+      pointer-events: none;
+    }
+
+    /* Canvas tersembunyi untuk frame differencing ringan */
+    #motionProc {
+      display: none;
+    }
+
+    /* ===== CONTAINER UTAMA FIT-TO-SCREEN ===== */
+    .app-shell {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(8px, 1.8vh, 18px) clamp(10px, 2vw, 24px);
+      overflow: hidden;
+    }
+    .screen.active {
+      display: flex;
+    }
+
+    /* ===== KOMPONEN KARTU COMPACT ===== */
+    .panel {
+      width: 100%;
+      max-width: min(94vw, 980px);
+      max-height: 96dvh;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 3px solid rgba(255, 255, 255, 0.95);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: clamp(12px, 2.2vh, 22px) clamp(14px, 2.4vw, 28px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(8px, 1.5vh, 14px);
+      overflow: hidden;
+    }
+
+    .badge-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: center;
+      background: #fef08a;
+      color: #854d0e;
+      border: 2px solid #facc15;
+      border-radius: 999px;
+      padding: clamp(3px, 0.7vh, 6px) clamp(10px, 1.8vw, 18px);
+      font-weight: 800;
+      font-size: clamp(0.7rem, 1.45vh, 0.88rem);
+      letter-spacing: 0.3px;
+    }
+
+    h1.game-title {
+      margin: 0;
+      text-align: center;
+      font-size: clamp(1.35rem, 3.8vh, 2.35rem);
+      line-height: 1.12;
+      color: #1e3a8a;
+      font-weight: 900;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .subtitle {
+      margin: 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: clamp(0.78rem, 1.7vh, 1rem);
+      font-weight: 600;
+    }
+
+    /* ===== FORM PENGATURAN DI START SCREEN ===== */
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: clamp(8px, 1.4vh, 12px) clamp(10px, 1.8vw, 18px);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: clamp(0.72rem, 1.5vh, 0.88rem);
+      font-weight: 800;
+      color: #1e40af;
+    }
+
+    .field input[type="text"] {
+      width: 100%;
+      padding: clamp(6px, 1.2vh, 10px) 12px;
+      border-radius: 12px;
+      border: 2px solid #bfdbfe;
+      font-size: clamp(0.85rem, 1.8vh, 1rem);
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+      user-select: text;
+    }
+    .field input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .pill-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .pill-btn {
+      flex: 1;
+      border: 2px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 12px;
+      padding: clamp(6px, 1.1vh, 10px) 6px;
+      font-size: clamp(0.72rem, 1.5vh, 0.88rem);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .pill-btn.selected {
+      background: #2563eb;
+      border-color: #1d4ed8;
+      color: #fff;
+      box-shadow: 0 3px 0 #1e40af;
+    }
+
+    /* ===== KATEGORI PREVIEW MINI ===== */
+    .cat-preview-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(6px, 1.2vw, 12px);
+    }
+    .cat-chip {
+      border-radius: 14px;
+      padding: clamp(6px, 1vh, 10px);
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(0.72rem, 1.55vh, 0.92rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .cat-chip.house { background: var(--house-soft); color: var(--house-dark); border: 2px solid #93c5fd; }
+    .cat-chip.food { background: var(--food-soft); color: var(--food-dark); border: 2px solid #86efac; }
+    .cat-chip.drink { background: var(--drink-soft); color: var(--drink-dark); border: 2px solid #d8b4fe; }
+    .cat-chip span.sub { font-size: clamp(0.65rem, 1.3vh, 0.78rem); font-weight: 700; opacity: 0.9; }
+
+    /* ===== TOMBOL ===== */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: clamp(6px, 1.1vw, 10px);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: clamp(8px, 1.3vh, 12px) clamp(12px, 2vw, 20px);
+      font-size: clamp(0.78rem, 1.7vh, 0.98rem);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, filter 0.15s ease;
+      font-family: inherit;
+    }
+    .btn:active { transform: translateY(2px) scale(0.98); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #fb923c, #f97316);
+      color: #fff;
+      box-shadow: 0 4px 0 #c2410c;
+      font-size: clamp(0.92rem, 2.2vh, 1.2rem);
+      padding: clamp(10px, 1.7vh, 15px) clamp(22px, 3.6vw, 38px);
+    }
+    .btn-blue { background: #2563eb; color: #fff; box-shadow: 0 3px 0 #1e40af; }
+    .btn-green { background: #16a34a; color: #fff; box-shadow: 0 3px 0 #166534; }
+    .btn-soft { background: #e0f2fe; color: #0369a1; border: 2px solid #7dd3fc; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; border: 2px solid #fca5a5; }
+
+    /* ===== LAYAR PERMAINAN (PLAY SCREEN) ===== */
+    #screen-game {
+      padding: 0;
+      justify-content: space-between;
+    }
+
+    .hud {
+      width: 100%;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: clamp(6px, 1.1vh, 10px) clamp(10px, 2vw, 18px);
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      z-index: 20;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: clamp(6px, 1.1vw, 12px);
+      flex-wrap: nowrap;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: clamp(4px, 0.8vh, 7px) clamp(8px, 1.3vw, 14px);
+      font-weight: 900;
+      font-size: clamp(0.75rem, 1.75vh, 1rem);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .hud-pill.score { background: rgba(250, 204, 21, 0.25); border-color: #facc15; color: #fef08a; }
+    .hud-pill.combo { background: rgba(249, 115, 22, 0.3); border-color: #fb923c; color: #ffedd5; }
+    .hud-pill.time { background: rgba(56, 189, 248, 0.28); border-color: #7dd3fc; color: #e0f2fe; }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-radius: 10px;
+      padding: clamp(5px, 0.9vh, 8px) clamp(8px, 1.2vw, 12px);
+      font-weight: 800;
+      font-size: clamp(0.72rem, 1.6vh, 0.9rem);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.28); }
+
+    /* Arena Jatuhnya Objek */
+    #playArea {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Toast Umpan Balik Edukatif */
+    #eduToast {
+      position: absolute;
+      top: clamp(8px, 1.5vh, 16px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 3px solid var(--food);
+      color: var(--text);
+      border-radius: 999px;
+      padding: clamp(6px, 1.1vh, 10px) clamp(14px, 2.4vw, 24px);
+      font-weight: 900;
+      font-size: clamp(0.8rem, 1.9vh, 1.08rem);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+    #eduToast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #eduToast.wrong {
+      border-color: var(--danger);
+      background: #fef2f2;
+      color: #991b1b;
+    }
+
+    /* Indikator Mode Kamera */
+    #camStatusChip {
+      position: absolute;
+      top: clamp(8px, 1.2vh, 12px);
+      right: clamp(8px, 1.4vw, 14px);
+      background: rgba(15, 23, 42, 0.65);
+      color: #fff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: clamp(0.66rem, 1.35vh, 0.78rem);
+      font-weight: 800;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    /* Kartu Objek Jatuh */
+    .fall-card {
+      position: absolute;
+      width: clamp(118px, 14.5vw, 168px);
+      padding: clamp(6px, 1.1vh, 10px) clamp(6px, 1vw, 10px);
+      background: rgba(255, 255, 255, 0.96);
+      border: 4px solid #fbbf24;
+      border-radius: clamp(14px, 2vh, 22px);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      cursor: grab;
+      touch-action: none;
+      z-index: 18;
+      transform: translate(-50%, -50%);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .fall-card.selected {
+      border-color: #f97316;
+      box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.45), 0 12px 28px rgba(15, 23, 42, 0.35);
+      cursor: grabbing;
+      z-index: 25;
+    }
+    .fall-card svg {
+      width: clamp(42px, 7.2vh, 68px);
+      height: clamp(42px, 7.2vh, 68px);
+      display: block;
+      pointer-events: none;
+    }
+    .fall-card .en-word {
+      font-size: clamp(0.84rem, 2vh, 1.16rem);
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.12;
+      margin-top: 2px;
+      pointer-events: none;
+    }
+    .fall-card .id-word {
+      font-size: clamp(0.68rem, 1.45vh, 0.85rem);
+      font-weight: 700;
+      color: #475569;
+      pointer-events: none;
+    }
+
+    /* 3 ZONA JAWABAN BAWAH */
+    .zones-bar {
+      flex: 0 0 auto;
+      width: 100%;
+      height: clamp(82px, 16.5vh, 138px);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(6px, 1.2vw, 12px);
+      padding: clamp(6px, 1vh, 10px) clamp(8px, 1.4vw, 14px);
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+
+    .drop-zone {
+      border-radius: clamp(14px, 2vh, 22px);
+      border: 4px solid rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .drop-zone:active, .drop-zone.highlight {
+      transform: scale(1.03);
+      filter: brightness(1.12);
+      box-shadow: 0 0 0 5px #facc15;
+    }
+    .drop-zone.house {
+      background: linear-gradient(145deg, rgba(37, 99, 235, 0.92), rgba(29, 78, 216, 0.95));
+    }
+    .drop-zone.food {
+      background: linear-gradient(145deg, rgba(22, 163, 74, 0.92), rgba(21, 128, 61, 0.95));
+    }
+    .drop-zone.drink {
+      background: linear-gradient(145deg, rgba(147, 51, 234, 0.92), rgba(126, 34, 206, 0.95));
+    }
+    .drop-zone .z-icon {
+      font-size: clamp(1.3rem, 3.2vh, 2.2rem);
+      line-height: 1;
+    }
+    .drop-zone .z-title {
+      font-size: clamp(0.88rem, 2.4vh, 1.4rem);
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      line-height: 1.15;
+    }
+    .drop-zone .z-sub {
+      font-size: clamp(0.68rem, 1.45vh, 0.9rem);
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    /* Efek Getar Saat Salah */
+    .shake {
+      animation: shakeAnim 0.35s ease;
+    }
+    @keyframes shakeAnim {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    /* ===== LAYAR HASIL ===== */
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: clamp(10px, 1.8vw, 18px);
+      overflow: hidden;
+    }
+
+    .stat-boxes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .stat-box {
+      background: #f0f9ff;
+      border: 2px solid #bae6fd;
+      border-radius: 14px;
+      padding: clamp(6px, 1.2vh, 10px) 6px;
+      text-align: center;
+    }
+    .stat-box .val {
+      font-size: clamp(1.1rem, 2.6vh, 1.65rem);
+      font-weight: 900;
+      color: #1e3a8a;
+      line-height: 1.1;
+    }
+    .stat-box .lbl {
+      font-size: clamp(0.65rem, 1.3vh, 0.78rem);
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .mini-box {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: clamp(8px, 1.3vh, 12px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 36dvh;
+      overflow-y: auto;
+    }
+    .mini-box h3 {
+      margin: 0;
+      font-size: clamp(0.82rem, 1.75vh, 1rem);
+      color: #1e3a8a;
+    }
+    .sent-item {
+      background: #fff;
+      border-left: 4px solid #f97316;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: clamp(0.75rem, 1.55vh, 0.9rem);
+      font-weight: 700;
+    }
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      background: #fff;
+      border-radius: 8px;
+      font-size: clamp(0.75rem, 1.55vh, 0.9rem);
+      font-weight: 800;
+      border: 1px solid #e2e8f0;
+    }
+
+    /* ===== MODAL ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-backdrop.show {
+      display: flex;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: min(92vw, 600px);
+      max-height: 90dvh;
+      background: rgba(255, 255, 255, 0.97);
+      border: 4px solid #7dd3fc;
+      border-radius: var(--radius);
+      padding: clamp(14px, 2.2vh, 22px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .modal-card h2 {
+      margin: 0;
+      color: #1e3a8a;
+      font-size: clamp(1.1rem, 2.5vh, 1.45rem);
+    }
+
+    .meter-wrap {
+      width: 100%;
+      height: 18px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #facc15, #f97316);
+      transition: width 0.08s linear;
+    }
+
+    @media (max-width: 720px) {
+      .setup-grid { grid-template-columns: 1fr; }
+      .result-grid { grid-template-columns: 1fr; }
+      .stat-boxes { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <!-- BACKGROUND KAMERA FULLSCREEN & DETEKSI GERAKAN -->
+  <video id="camBg" autoplay playsinline muted></video>
+  <div id="camTint"></div>
+  <canvas id="motionOverlay"></canvas>
+  <canvas id="motionProc" width="160" height="120"></canvas>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="app-shell">
+    <!-- ===== 1. HALAMAN PEMBUKA (FIT-TO-SCREEN) ===== -->
+    <section id="screen-home" class="screen active">
+      <div class="panel">
+        <div style="text-align:center;">
+          <span class="badge-top">Fase Pondasi / TK • Membaca &amp; Menulis • Bahasa Inggris</span>
+        </div>
+        <h1 class="game-title">Catch &amp; Sort: My House, Food &amp; Drink!</h1>
+        <p class="subtitle">
+          Arahkan kartu yang jatuh ke zona yang benar dengan <strong>kibasan tangan di depan kamera</strong>, <strong>seret jari (PID)</strong>, atau <strong>mouse</strong>!
+        </p>
+
+        <div class="cat-preview-row">
+          <div class="cat-chip house">
+            🏠 MY HOUSE
+            <span class="sub">Rumah &amp; Benda</span>
+          </div>
+          <div class="cat-chip food">
+            🍎 FOOD
+            <span class="sub">Makanan</span>
+          </div>
+          <div class="cat-chip drink">
+            🥛 DRINK
+            <span class="sub">Minuman</span>
+          </div>
+        </div>
+
+        <div class="setup-grid">
+          <div class="field">
+            <label for="playerName">Nama Panggilan (Opsional)</label>
+            <input type="text" id="playerName" placeholder="Bintang TK" maxlength="20" />
+          </div>
+
+          <div class="field">
+            <label>Mode Kontrol</label>
+            <div class="pill-group" id="modeGroup">
+              <button type="button" class="pill-btn selected" data-val="camera">📷 Kamera + Sentuh</button>
+              <button type="button" class="pill-btn" data-val="touch">👆 Sentuh / Mouse</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Durasi Permainan</label>
+            <div class="pill-group" id="durGroup">
+              <button type="button" class="pill-btn" data-val="45">45 Detik</button>
+              <button type="button" class="pill-btn selected" data-val="60">60 Detik</button>
+              <button type="button" class="pill-btn" data-val="90">90 Detik</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Tingkat Kesulitan</label>
+            <div class="pill-group" id="diffGroup">
+              <button type="button" class="pill-btn selected" data-val="easy">Mudah</button>
+              <button type="button" class="pill-btn" data-val="medium">Sedang</button>
+              <button type="button" class="pill-btn" data-val="hard">Hebat</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnStart">▶ Mulai Main</button>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-soft" id="btnGuide">📖 Petunjuk</button>
+          <button type="button" class="btn btn-soft" id="btnCalib">📷 Kalibrasi Kamera</button>
+          <button type="button" class="btn btn-soft" id="btnLbOpen">🏆 Peringkat</button>
+          <button type="button" class="btn btn-blue" id="btnFullHome">⛶ Layar Penuh</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 2. LAYAR PERMAINAN ===== -->
+    <section id="screen-game" class="screen">
+      <div class="hud">
+        <div class="hud-stats">
+          <div class="hud-pill score">⭐ <span id="hudScore">0</span></div>
+          <div class="hud-pill combo">🔥 x<span id="hudCombo">0</span></div>
+          <div class="hud-pill time">⏱ <span id="hudTime">60</span>s</div>
+          <div class="hud-pill" id="hudLives">❤️❤️❤️</div>
+        </div>
+        <div class="hud-actions">
+          <button type="button" class="icon-btn" id="btnAudioGame" title="Suara">🔊</button>
+          <button type="button" class="icon-btn" id="btnFullGame" title="Layar Penuh">⛶</button>
+          <button type="button" class="icon-btn" id="btnQuitGame">✖ Menu</button>
+        </div>
+      </div>
+
+      <div id="playArea">
+        <div id="eduToast">Great!</div>
+        <div id="camStatusChip">👆 Mode Sentuh</div>
+      </div>
+
+      <div class="zones-bar">
+        <div class="drop-zone house" data-cat="house">
+          <div class="z-icon">🏠</div>
+          <div class="z-title">MY HOUSE</div>
+          <div class="z-sub">Rumah &amp; Benda</div>
+        </div>
+        <div class="drop-zone food" data-cat="food">
+          <div class="z-icon">🍎</div>
+          <div class="z-title">FOOD</div>
+          <div class="z-sub">Makanan</div>
+        </div>
+        <div class="drop-zone drink" data-cat="drink">
+          <div class="z-icon">🥛</div>
+          <div class="z-title">DRINK</div>
+          <div class="z-sub">Minuman</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3. LAYAR HASIL ===== -->
+    <section id="screen-result" class="screen">
+      <div class="panel">
+        <div style="text-align:center;">
+          <span class="badge-top">🎉 Permainan Selesai!</span>
+          <h1 class="game-title" style="font-size:clamp(1.25rem, 3.2vh, 1.9rem);">Hebat, <span id="resName">Bintang TK</span>!</h1>
+        </div>
+
+        <div class="stat-boxes">
+          <div class="stat-box">
+            <div class="val" id="resScore">0</div>
+            <div class="lbl">Skor Akhir</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="resAcc">0%</div>
+            <div class="lbl">Akurasi</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="resCombo">0</div>
+            <div class="lbl">Max Combo</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="resCorrect">0 / 0</div>
+            <div class="lbl">Benar / Total</div>
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <div class="mini-box">
+            <h3>📖 Ayo Ucapkan &amp; Tulis!</h3>
+            <div id="resSentences"></div>
+          </div>
+          <div class="mini-box">
+            <h3>🏆 Top 5 Peringkat Lokal</h3>
+            <div id="resLeaderboard"></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btnPlayAgain">🔁 Main Lagi</button>
+          <button type="button" class="btn btn-soft" id="btnBackHome">🏠 Menu</button>
+          <button type="button" class="btn btn-danger" id="btnResetLb">🗑 Reset Peringkat</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL PETUNJUK -->
+  <div class="modal-backdrop" id="modalGuide">
+    <div class="modal-card">
+      <h2>📖 Petunjuk Bermain</h2>
+      <p style="margin:0; font-size:0.95rem;">
+        Sortir kartu kosakata bahasa Inggris yang jatuh dari atas ke salah satu dari 3 zona di bawah:
+      </p>
+      <div class="cat-preview-row">
+        <div class="cat-chip house">🏠 MY HOUSE<span class="sub">Bedroom, Kitchen, Sofa...</span></div>
+        <div class="cat-chip food">🍎 FOOD<span class="sub">Rice, Bread, Apple...</span></div>
+        <div class="cat-chip drink">🥛 DRINK<span class="sub">Water, Milk, Juice...</span></div>
+      </div>
+      <ul style="margin:0; padding-left:20px; font-size:0.94rem; line-height:1.55;">
+        <li><strong>Mode Kamera:</strong> Kibaskan tangan di depan kamera ke arah kiri/tengah/kanan untuk mendorong objek yang sedang jatuh ke zona tujuan.</li>
+        <li><strong>Mode Sentuh (PID) / Mouse:</strong> Seret (<em>drag</em>) objek langsung ke zona jawaban, atau <strong>ketuk objek lalu ketuk zona</strong>.</li>
+        <li>Kumpulkan <strong>Combo</strong> beruntun untuk bonus skor lebih tinggi!</li>
+      </ul>
+      <div class="btn-row">
+        <button type="button" class="btn btn-blue" id="closeGuide">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KALIBRASI KAMERA -->
+  <div class="modal-backdrop" id="modalCalib">
+    <div class="modal-card">
+      <h2>📷 Kalibrasi Kamera Background</h2>
+      <p style="margin:0; font-size:0.9rem; color:var(--muted);">
+        Kamera tampil langsung di belakang layar ini. Tidak ada gambar yang direkam atau dikirim.
+      </p>
+      <div class="field">
+        <label for="sensSlider">Sensitivitas Gerakan: <span id="sensVal">Sedang (40)</span></label>
+        <input type="range" id="sensSlider" min="15" max="85" value="40" />
+      </div>
+      <div>
+        <div style="font-size:0.84rem; font-weight:800; margin-bottom:4px;">Kekuatan Gerakan Terdeteksi:</div>
+        <div class="meter-wrap"><div class="meter-fill" id="calibMeter"></div></div>
+      </div>
+      <div id="calibStatus" style="font-size:0.86rem; font-weight:700; color:#1e40af;">Tekan tombol di bawah untuk menguji kamera.</div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-green" id="btnTestCam">📷 Aktifkan / Tes Kamera</button>
+        <button type="button" class="btn btn-soft" id="btnTestSfx">🔊 Tes Suara</button>
+        <button type="button" class="btn btn-blue" id="closeCalib">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PAPAN PERINGKAT -->
+  <div class="modal-backdrop" id="modalLb">
+    <div class="modal-card">
+      <h2>🏆 Papan Peringkat Lokal (Top 5)</h2>
+      <div id="homeLeaderboard" style="display:flex; flex-direction:column; gap:6px;"></div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-danger" id="btnResetLbHome">🗑 Reset Peringkat</button>
+        <button type="button" class="btn btn-blue" id="closeLb">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const LB_KEY = "catch_sort_tk_lb_v1";
+
+      // ===== 18 KOSAKATA (6 PER KATEGORI) + SVG INLINE =====
+      const VOCAB = [
+        // MY HOUSE (6)
+        { cat: "house", en: "BEDROOM", id: "Kamar tidur", sentence: "I sleep in the bedroom.", svg: '<svg viewBox="0 0 64 64"><rect x="6" y="30" width="52" height="22" rx="4" fill="#3b82f6"/><rect x="10" y="22" width="16" height="10" rx="4" fill="#dbeafe"/><rect x="6" y="42" width="52" height="12" rx="3" fill="#1e40af"/><rect x="10" y="52" width="6" height="6" fill="#0f172a"/><rect x="48" y="52" width="6" height="6" fill="#0f172a"/></svg>' },
+        { cat: "house", en: "KITCHEN", id: "Dapur", sentence: "Mom cooks in the kitchen.", svg: '<svg viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="26" rx="4" fill="#64748b"/><ellipse cx="32" cy="28" rx="20" ry="6" fill="#94a3b8"/><rect x="26" y="14" width="12" height="6" rx="3" fill="#f97316"/><path d="M18 36h28" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/></svg>' },
+        { cat: "house", en: "BATHROOM", id: "Kamar mandi", sentence: "I wash in the bathroom.", svg: '<svg viewBox="0 0 64 64"><path d="M10 34h44v6c0 10-8 16-22 16S10 50 10 40v-6z" fill="#38bdf8" stroke="#0284c7" stroke-width="3"/><rect x="14" y="16" width="6" height="18" rx="3" fill="#94a3b8"/><circle cx="24" cy="26" r="5" fill="#bae6fd"/><circle cx="38" cy="22" r="4" fill="#bae6fd"/></svg>' },
+        { cat: "house", en: "LIVING ROOM", id: "Ruang tamu", sentence: "We sit in the living room.", svg: '<svg viewBox="0 0 64 64"><polygon points="32,8 8,28 56,28" fill="#f97316"/><rect x="14" y="28" width="36" height="26" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/><rect x="26" y="38" width="12" height="16" fill="#2563eb"/></svg>' },
+        { cat: "house", en: "SOFA", id: "Sofa", sentence: "I sit on the soft sofa.", svg: '<svg viewBox="0 0 64 64"><rect x="10" y="20" width="44" height="20" rx="8" fill="#60a5fa"/><rect x="6" y="28" width="10" height="22" rx="5" fill="#2563eb"/><rect x="48" y="28" width="10" height="22" rx="5" fill="#2563eb"/><rect x="14" y="36" width="36" height="14" rx="4" fill="#1d4ed8"/></svg>' },
+        { cat: "house", en: "BED", id: "Tempat tidur", sentence: "This is my clean bed.", svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="8" height="38" rx="3" fill="#1e40af"/><rect x="8" y="34" width="48" height="16" rx="4" fill="#93c5fd"/><rect x="18" y="26" width="14" height="8" rx="4" fill="#fff"/><rect x="48" y="30" width="8" height="24" rx="3" fill="#1e40af"/></svg>' },
+
+        // FOOD (6)
+        { cat: "food", en: "RICE", id: "Nasi", sentence: "I eat warm rice every day.", svg: '<svg viewBox="0 0 64 64"><path d="M12 34c0-14 8-20 20-20s20 6 20 20H12z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2.5"/><path d="M8 34h48c0 14-10 22-24 22S8 48 8 34z" fill="#22c55e"/><circle cx="24" cy="24" r="2" fill="#cbd5e1"/><circle cx="38" cy="22" r="2" fill="#cbd5e1"/><circle cx="32" cy="28" r="2" fill="#cbd5e1"/></svg>' },
+        { cat: "food", en: "BREAD", id: "Roti", sentence: "I like sweet bread.", svg: '<svg viewBox="0 0 64 64"><path d="M14 28c0-10 8-16 18-16s18 6 18 16v22c0 3-2 5-5 5H19c-3 0-5-2-5-5V28z" fill="#f59e0b" stroke="#b45309" stroke-width="3"/><path d="M22 22h20" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/><path d="M20 32h24" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/></svg>' },
+        { cat: "food", en: "APPLE", id: "Apel", sentence: "The red apple is yummy!", svg: '<svg viewBox="0 0 64 64"><circle cx="26" cy="36" r="16" fill="#ef4444"/><circle cx="38" cy="36" r="16" fill="#ef4444"/><path d="M32 20c0-8 4-12 8-12" stroke="#78350f" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="40" cy="18" rx="8" ry="4" fill="#22c55e" transform="rotate(-25 40 18)"/></svg>' },
+        { cat: "food", en: "EGG", id: "Telur", sentence: "I eat a fried egg.", svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="34" rx="22" ry="20" fill="#fff" stroke="#cbd5e1" stroke-width="3"/><circle cx="32" cy="34" r="10" fill="#facc15"/><circle cx="29" cy="31" r="3" fill="#fef9c3"/></svg>' },
+        { cat: "food", en: "BANANA", id: "Pisang", sentence: "The banana is yellow.", svg: '<svg viewBox="0 0 64 64"><path d="M16 44c12 8 30 4 36-20 2-6-4-10-8-4-4 12-16 18-26 16-6-1-8 5-2 8z" fill="#facc15" stroke="#ca8a04" stroke-width="3"/></svg>' },
+        { cat: "food", en: "CAKE", id: "Kue", sentence: "This cake is very sweet.", svg: '<svg viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="24" rx="6" fill="#f472b6" stroke="#db2777" stroke-width="2.5"/><path d="M12 34c6 6 12-4 20 2s14-6 20 0" fill="none" stroke="#fff" stroke-width="4"/><rect x="30" y="14" width="4" height="14" fill="#38bdf8"/><circle cx="32" cy="11" r="4" fill="#facc15"/></svg>' },
+
+        // DRINK (6)
+        { cat: "drink", en: "WATER", id: "Air putih", sentence: "I drink clean water.", svg: '<svg viewBox="0 0 64 64"><polygon points="16,14 48,14 42,54 22,54" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><polygon points="19,28 45,28 41,51 23,51" fill="#38bdf8"/></svg>' },
+        { cat: "drink", en: "MILK", id: "Susu", sentence: "I like to drink milk.", svg: '<svg viewBox="0 0 64 64"><rect x="20" y="16" width="24" height="38" rx="4" fill="#fff" stroke="#6366f1" stroke-width="3"/><polygon points="20,16 32,8 44,16" fill="#c7d2fe" stroke="#6366f1" stroke-width="3"/><rect x="24" y="30" width="16" height="12" rx="3" fill="#818cf8"/></svg>' },
+        { cat: "drink", en: "JUICE", id: "Jus", sentence: "Orange juice is fresh!", svg: '<svg viewBox="0 0 64 64"><polygon points="18,18 46,18 41,54 23,54" fill="#fb923c" stroke="#c2410c" stroke-width="3"/><line x1="36" y1="18" x2="44" y2="6" stroke="#22c55e" stroke-width="4" stroke-linecap="round"/><circle cx="28" cy="30" r="4" fill="#fef08a"/></svg>' },
+        { cat: "drink", en: "TEA", id: "Teh", sentence: "Warm tea smells good.", svg: '<svg viewBox="0 0 64 64"><rect x="14" y="26" width="30" height="24" rx="6" fill="#a855f7"/><path d="M44 30h6c4 0 6 3 6 6s-2 6-6 6h-6" fill="none" stroke="#7e22ce" stroke-width="4"/><rect x="10" y="50" width="38" height="6" rx="3" fill="#6b21a8"/><path d="M24 20c0-4 4-4 4-8M34 20c0-4 4-4 4-8" stroke="#c084fc" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
+        { cat: "drink", en: "CHOCOLATE MILK", id: "Susu cokelat", sentence: "Chocolate milk is yummy.", svg: '<svg viewBox="0 0 64 64"><rect x="18" y="18" width="28" height="36" rx="6" fill="#92400e" stroke="#451a03" stroke-width="3"/><rect x="18" y="18" width="28" height="10" rx="4" fill="#fde68a"/><line x1="36" y1="18" x2="44" y2="8" stroke="#f472b6" stroke-width="4" stroke-linecap="round"/></svg>' },
+        { cat: "drink", en: "COCONUT WATER", id: "Air kelapa", sentence: "Coconut water is cool.", svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#16a34a" stroke="#166534" stroke-width="3"/><path d="M18 28h28" stroke="#dcfce7" stroke-width="4"/><line x1="34" y1="28" x2="44" y2="10" stroke="#facc15" stroke-width="4" stroke-linecap="round"/></svg>' }
+      ];
+
+      // ===== STATE GAME =====
+      const cfg = {
+        mode: "camera",
+        duration: 60,
+        diff: "easy",
+        sensitivity: 40,
+        muted: false
+      };
+
+      let game = {
+        running: false,
+        name: "Bintang TK",
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        correct: 0,
+        total: 0,
+        lives: 3,
+        timeLeft: 60,
+        items: [],
+        missedVocab: [],
+        seenVocab: [],
+        selectedId: null,
+        draggingId: null,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+        itemSeq: 1,
+        spawnTimer: 0,
+        lastFrame: 0,
+        rafId: 0,
+        timerId: 0
+      };
+
+      // ===== KAMERA & MOTION DETECTION =====
+      const cam = {
+        stream: null,
+        active: false,
+        prevData: null,
+        motionX: 0.5,
+        motionY: 0.5,
+        strength: 0,
+        loopId: 0
+      };
+
+      // ===== DOM HELPER =====
+      const $ = (id) => document.getElementById(id);
+      const camBg = $("camBg");
+      const camTint = $("camTint");
+      const motionOverlay = $("motionOverlay");
+      const mCtx = motionOverlay.getContext("2d");
+      const motionProc = $("motionProc");
+      const pCtx = motionProc.getContext("2d", { willReadFrequently: true });
+      const playArea = $("playArea");
+      const zones = Array.from(document.querySelectorAll(".drop-zone"));
+
+      // ===== AUDIO SINTETIS (WEB AUDIO API) =====
+      let audioCtx = null;
+      function playTone(freq, dur, type, delay) {
+        if (cfg.muted) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          const now = audioCtx.currentTime + (delay || 0);
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (dur || 0.16));
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + (dur || 0.16) + 0.04);
+        } catch (e) {}
+      }
+      const sfxClick = () => playTone(540, 0.08, "triangle", 0);
+      const sfxGood = () => {
+        playTone(523, 0.12, "sine", 0);
+        playTone(659, 0.12, "sine", 0.08);
+        playTone(784, 0.18, "triangle", 0.16);
+      };
+      const sfxBad = () => {
+        playTone(250, 0.15, "sawtooth", 0);
+        playTone(190, 0.2, "sawtooth", 0.1);
+      };
+      const sfxWin = () => {
+        [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, "triangle", i * 0.1));
+      };
+
+      // ===== KONFETI SEDERHANA =====
+      function launchConfetti(count) {
+        try {
+          const c = $("confettiCanvas");
+          const ctx = c.getContext("2d");
+          c.width = window.innerWidth;
+          c.height = window.innerHeight;
+          const colors = ["#facc15", "#22c55e", "#3b82f6", "#ec4899", "#f97316"];
+          const parts = Array.from({ length: count || 35 }, () => ({
+            x: Math.random() * c.width,
+            y: Math.random() * c.height * 0.4,
+            s: 6 + Math.random() * 6,
+            vx: -3 + Math.random() * 6,
+            vy: 2 + Math.random() * 5,
+            c: colors[Math.floor(Math.random() * colors.length)]
+          }));
+          let frames = 0;
+          function tick() {
+            ctx.clearRect(0, 0, c.width, c.height);
+            parts.forEach((p) => {
+              p.x += p.vx;
+              p.y += p.vy;
+              ctx.fillStyle = p.c;
+              ctx.fillRect(p.x, p.y, p.s, p.s);
+            });
+            if (++frames < 55) requestAnimationFrame(tick);
+            else ctx.clearRect(0, 0, c.width, c.height);
+          }
+          tick();
+        } catch (e) {}
+      }
+
+      // ===== FUNGSI FULLSCREEN =====
+      function toggleFullscreen() {
+        sfxClick();
+        try {
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          } else {
+            document.exitFullscreen().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      // ===== KAMERA BACKGROUND =====
+      async function startCamera() {
+        if (cam.active) return true;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          updateCamStatus("👆 Kamera tidak tersedia — Mode Sentuh");
+          return false;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+          cam.stream = stream;
+          camBg.srcObject = stream;
+          await camBg.play();
+          cam.active = true;
+          cam.prevData = null;
+          camBg.classList.add("active");
+          camTint.classList.add("active");
+          updateCamStatus("📷 Kamera Aktif • Kibaskan Tangan!");
+          startMotionLoop();
+          return true;
+        } catch (err) {
+          cam.active = false;
+          camBg.classList.remove("active");
+          camTint.classList.remove("active");
+          updateCamStatus("👆 Mode Sentuh / Mouse");
+          return false;
+        }
+      }
+
+      function updateCamStatus(text) {
+        $("camStatusChip").textContent = text;
+        if ($("calibStatus")) $("calibStatus").textContent = text;
+      }
+
+      function resizeOverlay() {
+        motionOverlay.width = window.innerWidth;
+        motionOverlay.height = window.innerHeight;
+      }
+      window.addEventListener("resize", resizeOverlay);
+      resizeOverlay();
+
+      function startMotionLoop() {
+        if (cam.loopId) cancelAnimationFrame(cam.loopId);
+        function loop() {
+          if (!cam.active) return;
+          try {
+            const w = motionProc.width;
+            const h = motionProc.height;
+            // Flip horizontal agar sama dengan tampilan mirror
+            pCtx.save();
+            pCtx.scale(-1, 1);
+            pCtx.drawImage(camBg, -w, 0, w, h);
+            pCtx.restore();
+
+            const frame = pCtx.getImageData(0, 0, w, h).data;
+            let sumX = 0, sumY = 0, count = 0;
+            const thresh = 100 - cfg.sensitivity; // Makin tinggi slider, makin sensitif
+
+            if (cam.prevData) {
+              for (let y = 0; y < h; y += 2) {
+                for (let x = 0; x < w; x += 2) {
+                  const i = (y * w + x) * 4;
+                  const diff =
+                    Math.abs(frame[i] - cam.prevData[i]) +
+                    Math.abs(frame[i + 1] - cam.prevData[i + 1]) +
+                    Math.abs(frame[i + 2] - cam.prevData[i + 2]);
+                  if (diff > thresh * 2.2) {
+                    sumX += x;
+                    sumY += y;
+                    count++;
+                  }
+                }
+              }
+            }
+            cam.prevData = new Uint8ClampedArray(frame);
+
+            const strength = Math.min(100, Math.round((count / 240) * 100));
+            cam.strength = strength;
+            $("calibMeter").style.width = strength + "%";
+
+            mCtx.clearRect(0, 0, motionOverlay.width, motionOverlay.height);
+            if (count > 12) {
+              cam.motionX = sumX / count / w;
+              cam.motionY = sumY / count / h;
+
+              // Gambar percikan cahaya kursor tangan
+              const px = cam.motionX * motionOverlay.width;
+              const py = cam.motionY * motionOverlay.height;
+              const r = 20 + Math.min(28, strength * 0.35);
+              const g = mCtx.createRadialGradient(px, py, 2, px, py, r);
+              g.addColorStop(0, "rgba(250, 204, 21, 0.95)");
+              g.addColorStop(0.6, "rgba(249, 115, 22, 0.45)");
+              g.addColorStop(1, "rgba(249, 115, 22, 0)");
+              mCtx.fillStyle = g;
+              mCtx.beginPath();
+              mCtx.arc(px, py, r, 0, Math.PI * 2);
+              mCtx.fill();
+
+              // Dorong objek yang jatuh saat game berjalan
+              if (game.running) {
+                const areaRect = playArea.getBoundingClientRect();
+                const mx = px - areaRect.left;
+                game.items.forEach((it) => {
+                  if (game.draggingId === it.id) return;
+                  const targetX = Math.max(70, Math.min(areaRect.width - 70, mx));
+                  const distX = targetX - it.x;
+                  if (Math.abs(distX) > 12) {
+                    it.x += distX * 0.085;
+                  }
+                });
+              }
+            }
+          } catch (e) {}
+          cam.loopId = requestAnimationFrame(loop);
+        }
+        cam.loopId = requestAnimationFrame(loop);
+      }
+
+      // ===== NAVIGASI LAYAR =====
+      function showScreen(id) {
+        document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+        $(id).classList.add("active");
+      }
+
+      // ===== PILIHAN PILL BUTTON =====
+      function bindPillGroup(groupId, onSelect) {
+        const grp = $(groupId);
+        grp.querySelectorAll(".pill-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            sfxClick();
+            grp.querySelectorAll(".pill-btn").forEach((b) => b.classList.remove("selected"));
+            btn.classList.add("selected");
+            onSelect(btn.dataset.val);
+          });
+        });
+      }
+
+      bindPillGroup("modeGroup", (v) => {
+        cfg.mode = v;
+        if (v === "camera") startCamera();
+        else {
+          camBg.classList.remove("active");
+          camTint.classList.remove("active");
+          cam.active = false;
+          if (cam.loopId) cancelAnimationFrame(cam.loopId);
+          mCtx.clearRect(0, 0, motionOverlay.width, motionOverlay.height);
+          updateCamStatus("👆 Mode Sentuh / Mouse");
+        }
+      });
+      bindPillGroup("durGroup", (v) => { cfg.duration = Number(v); });
+      bindPillGroup("diffGroup", (v) => { cfg.diff = v; });
+
+      // ===== TOAST EDUKATIF =====
+      let toastTimer = null;
+      function showEduToast(msg, isWrong) {
+        const el = $("eduToast");
+        el.textContent = msg;
+        el.classList.toggle("wrong", !!isWrong);
+        el.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      // ===== PEMBUATAN OBJEK JATUH =====
+      function spawnItem() {
+        const vocab = VOCAB[Math.floor(Math.random() * VOCAB.length)];
+        const areaW = playArea.clientWidth || window.innerWidth;
+        const margin = Math.min(95, areaW * 0.14);
+        const startX = margin + Math.random() * Math.max(40, areaW - margin * 2);
+
+        const el = document.createElement("div");
+        el.className = "fall-card";
+        el.innerHTML = vocab.svg +
+          '<div class="en-word">' + vocab.en + '</div>' +
+          '<div class="id-word">(' + vocab.id + ')</div>';
+
+        const id = game.itemSeq++;
+        const speedBase = cfg.diff === "easy" ? 56 : (cfg.diff === "medium" ? 84 : 112);
+
+        const obj = {
+          id,
+          vocab,
+          el,
+          x: startX,
+          y: -55,
+          vy: speedBase + Math.random() * 14
+        };
+
+        el.style.left = obj.x + "px";
+        el.style.top = obj.y + "px";
+
+        // Pointer drag-and-drop & tap-select
+        el.addEventListener("pointerdown", (e) => {
+          if (!game.running) return;
+          e.stopPropagation();
+          el.setPointerCapture(e.pointerId);
+          game.draggingId = id;
+          game.selectedId = id;
+          const rect = playArea.getBoundingClientRect();
+          game.dragOffsetX = e.clientX - rect.left - obj.x;
+          game.dragOffsetY = e.clientY - rect.top - obj.y;
+          highlightSelectedCard();
+          sfxClick();
+        });
+
+        el.addEventListener("pointermove", (e) => {
+          if (game.draggingId !== id) return;
+          const rect = playArea.getBoundingClientRect();
+          obj.x = Math.max(55, Math.min(rect.width - 55, e.clientX - rect.left - game.dragOffsetX));
+          obj.y = Math.max(30, Math.min(rect.height + 60, e.clientY - rect.top - game.dragOffsetY));
+          obj.el.style.left = obj.x + "px";
+          obj.el.style.top = obj.y + "px";
+          highlightZoneByX(obj.x / rect.width);
+        });
+
+        el.addEventListener("pointerup", (e) => {
+          if (game.draggingId !== id) return;
+          game.draggingId = null;
+          zones.forEach((z) => z.classList.remove("highlight"));
+          const rect = playArea.getBoundingClientRect();
+          // Jika dilepas di dekat bawah area bermain, langsung periksa zona
+          if (obj.y > rect.height - 85) {
+            const cat = xToCat(obj.x / rect.width);
+            resolveItem(obj, cat);
+          }
+        });
+
+        playArea.appendChild(el);
+        game.items.push(obj);
+      }
+
+      function highlightSelectedCard() {
+        game.items.forEach((it) => {
+          it.el.classList.toggle("selected", it.id === game.selectedId);
+        });
+      }
+
+      function xToCat(ratio) {
+        if (ratio < 0.333) return "house";
+        if (ratio < 0.666) return "food";
+        return "drink";
+      }
+
+      function highlightZoneByX(ratio) {
+        const cat = xToCat(ratio);
+        zones.forEach((z) => z.classList.toggle("highlight", z.dataset.cat === cat));
+      }
+
+      // Klik zona untuk mode ketuk-objek lalu ketuk-zona
+      zones.forEach((zone) => {
+        zone.addEventListener("click", () => {
+          if (!game.running) return;
+          const targetCat = zone.dataset.cat;
+          let obj = game.items.find((i) => i.id === game.selectedId);
+          if (!obj && game.items.length > 0) obj = game.items[0];
+          if (obj) resolveItem(obj, targetCat);
+        });
+      });
+
+      function resolveItem(obj, chosenCat) {
+        const idx = game.items.indexOf(obj);
+        if (idx === -1) return;
+        game.items.splice(idx, 1);
+        obj.el.remove();
+        if (game.selectedId === obj.id) game.selectedId = null;
+
+        game.total++;
+        if (!game.seenVocab.some((v) => v.en === obj.vocab.en)) {
+          game.seenVocab.push(obj.vocab);
+        }
+
+        if (chosenCat === obj.vocab.cat) {
+          game.correct++;
+          game.combo++;
+          if (game.combo > game.maxCombo) game.maxCombo = game.combo;
+          const pts = 10 + Math.min(20, (game.combo - 1) * 5);
+          game.score += pts;
+          sfxGood();
+          showEduToast("Great! +" + pts + " • " + obj.vocab.sentence, false);
+          launchConfetti(18);
+        } else {
+          game.combo = 0;
+          game.lives = Math.max(0, game.lives - 1);
+          game.missedVocab.push(obj.vocab);
+          sfxBad();
+          const catName = obj.vocab.cat === "house" ? "MY HOUSE (Rumah)" : (obj.vocab.cat === "food" ? "FOOD (Makanan)" : "DRINK (Minuman)");
+          showEduToast("Oops! " + obj.vocab.en + " = " + catName, true);
+          playArea.classList.add("shake");
+          setTimeout(() => playArea.classList.remove("shake"), 350);
+          if (game.lives <= 0) {
+            updateHud();
+            endGame();
+            return;
+          }
+        }
+        updateHud();
+      }
+
+      function updateHud() {
+        $("hudScore").textContent = game.score;
+        $("hudCombo").textContent = game.combo;
+        $("hudTime").textContent = game.timeLeft;
+        $("hudLives").textContent = "❤️".repeat(game.lives) + "🤍".repeat(Math.max(0, 3 - game.lives));
+      }
+
+      // ===== MULAI & LOOP GAME =====
+      async function startGame() {
+        sfxClick();
+        game.name = ($("playerName").value.trim() || "Bintang TK");
+        game.score = 0;
+        game.combo = 0;
+        game.maxCombo = 0;
+        game.correct = 0;
+        game.total = 0;
+        game.lives = 3;
+        game.timeLeft = cfg.duration;
+        game.missedVocab = [];
+        game.seenVocab = [];
+        game.selectedId = null;
+        game.draggingId = null;
+        game.items.forEach((it) => it.el.remove());
+        game.items = [];
+        game.spawnTimer = 0.2;
+        game.running = true;
+
+        updateHud();
+        showScreen("screen-game");
+
+        if (cfg.mode === "camera") {
+          await startCamera();
+        } else {
+          updateCamStatus("👆 Mode Sentuh / Mouse");
+        }
+
+        if (game.timerId) clearInterval(game.timerId);
+        game.timerId = setInterval(() => {
+          if (!game.running) return;
+          game.timeLeft--;
+          updateHud();
+          if (game.timeLeft <= 0) endGame();
+        }, 1000);
+
+        game.lastFrame = performance.now();
+        function frame(now) {
+          if (!game.running) return;
+          const dt = Math.min(0.05, (now - game.lastFrame) / 1000);
+          game.lastFrame = now;
+
+          const maxObj = cfg.diff === "hard" ? 2 : 1;
+          game.spawnTimer -= dt;
+          if (game.items.length < maxObj && game.spawnTimer <= 0) {
+            spawnItem();
+            game.spawnTimer = cfg.diff === "hard" ? 1.6 : 1.0;
+          }
+
+          const areaH = playArea.clientHeight || 400;
+          const areaW = playArea.clientWidth || 800;
+
+          for (let i = game.items.length - 1; i >= 0; i--) {
+            const it = game.items[i];
+            if (game.draggingId !== it.id) {
+              it.y += it.vy * dt;
+              it.el.style.left = it.x + "px";
+              it.el.style.top = it.y + "px";
+            }
+            if (it.y > areaH - 18) {
+              resolveItem(it, xToCat(it.x / areaW));
+            }
+          }
+          game.rafId = requestAnimationFrame(frame);
+        }
+        game.rafId = requestAnimationFrame(frame);
+      }
+
+      function stopGame() {
+        game.running = false;
+        if (game.rafId) cancelAnimationFrame(game.rafId);
+        if (game.timerId) clearInterval(game.timerId);
+        game.items.forEach((it) => it.el.remove());
+        game.items = [];
+      }
+
+      function endGame() {
+        stopGame();
+        sfxWin();
+        launchConfetti(60);
+
+        const acc = game.total > 0 ? Math.round((game.correct / game.total) * 100) : 0;
+        $("resName").textContent = game.name;
+        $("resScore").textContent = game.score;
+        $("resAcc").textContent = acc + "%";
+        $("resCombo").textContent = game.maxCombo;
+        $("resCorrect").textContent = game.correct + " / " + game.total;
+
+        // Kalimat sederhana "Ayo Ucapkan & Tulis!"
+        const samplePool = (game.missedVocab.length > 0 ? game.missedVocab : game.seenVocab).slice(0, 3);
+        const list = samplePool.length > 0 ? samplePool : VOCAB.slice(0, 3);
+        $("resSentences").innerHTML = list.map((v) =>
+          '<div class="sent-item"><strong>' + v.en + '</strong> (' + v.id + ') — ' + v.sentence + '</div>'
+        ).join("");
+
+        saveScore(game.name, game.score, acc);
+        renderLeaderboard("resLeaderboard");
+        showScreen("screen-result");
+      }
+
+      // ===== PAPAN PERINGKAT LOKAL =====
+      function loadLb() {
+        try {
+          const raw = localStorage.getItem(LB_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function saveScore(name, score, acc) {
+        try {
+          const lb = loadLb();
+          lb.push({ name, score, acc });
+          lb.sort((a, b) => b.score - a.score);
+          localStorage.setItem(LB_KEY, JSON.stringify(lb.slice(0, 5)));
+        } catch (e) {}
+      }
+      function renderLeaderboard(containerId) {
+        const lb = loadLb();
+        const el = $(containerId);
+        if (!lb.length) {
+          el.innerHTML = '<div style="font-size:0.86rem; color:#64748b;">Belum ada skor tersimpan.</div>';
+          return;
+        }
+        el.innerHTML = lb.map((r, i) =>
+          '<div class="lb-row"><span>#' + (i + 1) + ' ' + r.name + '</span><span>⭐ ' + r.score + ' (' + r.acc + '%)</span></div>'
+        ).join("");
+      }
+      function resetLb() {
+        sfxClick();
+        try { localStorage.removeItem(LB_KEY); } catch (e) {}
+        renderLeaderboard("resLeaderboard");
+        renderLeaderboard("homeLeaderboard");
+      }
+
+      // ===== EVENT LISTENER TOMBOL =====
+      $("btnStart").addEventListener("click", startGame);
+      $("btnPlayAgain").addEventListener("click", startGame);
+      $("btnBackHome").addEventListener("click", () => { sfxClick(); stopGame(); showScreen("screen-home"); });
+      $("btnQuitGame").addEventListener("click", () => { sfxClick(); stopGame(); showScreen("screen-home"); });
+
+      $("btnFullHome").addEventListener("click", toggleFullscreen);
+      $("btnFullGame").addEventListener("click", toggleFullscreen);
+
+      $("btnAudioGame").addEventListener("click", () => {
+        cfg.muted = !cfg.muted;
+        $("btnAudioGame").textContent = cfg.muted ? "🔇" : "🔊";
+        if (!cfg.muted) sfxClick();
+      });
+
+      // Modal Petunjuk
+      $("btnGuide").addEventListener("click", () => { sfxClick(); $("modalGuide").classList.add("show"); });
+      $("closeGuide").addEventListener("click", () => { sfxClick(); $("modalGuide").classList.remove("show"); });
+
+      // Modal Kalibrasi
+      $("btnCalib").addEventListener("click", () => { sfxClick(); $("modalCalib").classList.add("show"); });
+      $("closeCalib").addEventListener("click", () => { sfxClick(); $("modalCalib").classList.remove("show"); });
+      $("btnTestCam").addEventListener("click", () => { sfxClick(); startCamera(); });
+      $("btnTestSfx").addEventListener("click", () => { sfxGood(); });
+      $("sensSlider").addEventListener("input", (e) => {
+        cfg.sensitivity = Number(e.target.value);
+        const label = cfg.sensitivity < 32 ? "Rendah" : (cfg.sensitivity < 62 ? "Sedang" : "Tinggi");
+        $("sensVal").textContent = label + " (" + cfg.sensitivity + ")";
+      });
+
+      // Modal Peringkat
+      $("btnLbOpen").addEventListener("click", () => {
+        sfxClick();
+        renderLeaderboard("homeLeaderboard");
+        $("modalLb").classList.add("show");
+      });
+      $("closeLb").addEventListener("click", () => { sfxClick(); $("modalLb").classList.remove("show"); });
+      $("btnResetLb").addEventListener("click", resetLb);
+      $("btnResetLbHome").addEventListener("click", resetLb);
+
+      // Tutup modal jika klik latar gelap
+      ["modalGuide", "modalCalib", "modalLb"].forEach((id) => {
+        $(id).addEventListener("click", (e) => {
+          if (e.target === $(id)) $(id).classList.remove("show");
+        });
+      });
+
+      renderLeaderboard("homeLeaderboard");
+    })();
+  </script>
+</body>
+</html>
